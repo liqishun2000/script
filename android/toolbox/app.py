@@ -371,10 +371,30 @@ class MainWindow(QMainWindow):
 
 
 def main():
+    # Windowed PyInstaller applications do not have console streams.
+    import os
+    for name in ("stdout", "stderr"):
+        if getattr(sys, name) is None:
+            setattr(sys, name, open(os.devnull, "w", encoding="utf-8"))
+    if "--self-test" in sys.argv[1:]:
+        from .selftest import main as selftest_main
+        return selftest_main(sys.argv[1:])
     app = QApplication(sys.argv)
     app.setApplicationName("AndroidToolbox")
     app.setOrganizationName("AndroidToolbox")
     app.setStyle("Fusion")
-    window = MainWindow()
+    try:
+        window = MainWindow()
+    except Exception as exc:
+        import traceback
+        from .services import Preferences
+        try:
+            path = Preferences().logs / "startup-error.log"
+            path.write_text(traceback.format_exc(), encoding="utf-8")
+            detail = f"\n\n详细日志：{path}"
+        except OSError:
+            detail = ""
+        QMessageBox.critical(None, "Android 工具箱启动失败", str(exc) + detail)
+        return 1
     window.show()
     return app.exec()

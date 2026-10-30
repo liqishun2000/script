@@ -19,6 +19,7 @@ from typing import Callable
 from PySide6.QtCore import QObject, QSettings, QTimer, Signal
 
 from ..removeGpCheck import gpcheck_core as gp
+from .bundle_runtime import bundled_tools
 
 
 class Cancelled(Exception):
@@ -81,19 +82,16 @@ class Tools(QObject):
     def __init__(self, preferences: Preferences):
         super().__init__()
         self.preferences = preferences
+        self._bundle_tools = None
 
     def snapshot(self) -> dict[str, str]:
-        root = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
-        runtime = root / "runtime"
+        if self._bundle_tools is None:
+            bundled = bundled_tools(self.preferences.root)
+            if getattr(sys, "frozen", False):
+                self._bundle_tools = bundled
+        else:
+            bundled = self._bundle_tools
         discovered = gp.discover_toolchain(Path(__file__).resolve().parents[1] / "removeGpCheck")
-        bundled = {
-            "adb": runtime / "platform-tools" / "adb.exe",
-            "java": runtime / "jdk" / "bin" / "java.exe",
-            "keytool": runtime / "jdk" / "bin" / "keytool.exe",
-            "apktool": runtime / "apktool" / "apktool.jar",
-            "build_tools": runtime / "build-tools",
-            "scrcpy": runtime / "scrcpy" / "scrcpy.exe",
-        }
         fallback = {"adb": discovered.adb, "java": discovered.java, "keytool": discovered.keytool,
                     "apktool": discovered.apktool_jar, "build_tools": discovered.build_tools,
                     "scrcpy": shutil.which("scrcpy") or ""}

@@ -412,6 +412,8 @@ def analyze_xapk(
             base_apk_path,
             "-o",
             decoded_dir,
+            "-p",
+            workspace / "framework",
         ],
         log=log,
     )
@@ -712,20 +714,28 @@ def build_patched_xapk(
     log("Building patched base APK...")
     toolchain.run(
         [
-            toolchain.java,
+            toolchain.java.resolve(),
             "-jar",
-            toolchain.apktool_jar,
+            toolchain.apktool_jar.resolve(),
             "b",
-            result.decoded_dir,
+            ".",
             "-o",
-            unsigned_base,
+            os.path.relpath(unsigned_base, result.decoded_dir),
+            "-p",
+            os.path.relpath(result.workspace / "framework", result.decoded_dir),
         ],
         log=log,
+        # aapt2's Windows argv handling fails on absolute non-ASCII paths. Keep
+        # project/resource/framework arguments relative to a Unicode-aware cwd.
+        cwd=result.decoded_dir,
     )
+    aligned_temporary = dist_dir / "base-aligned.apk"
     toolchain.run(
-        [toolchain.zipalign, "-f", "-p", "4", unsigned_base, aligned_base],
+        [toolchain.zipalign.resolve(), "-f", "-p", "4", unsigned_base.name, aligned_temporary.name],
         log=log,
+        cwd=dist_dir,
     )
+    aligned_temporary.replace(aligned_base)
 
     apk_names = [str(item.get("file", "")) for item in result.split_apks]
     if result.base_apk_name not in apk_names:

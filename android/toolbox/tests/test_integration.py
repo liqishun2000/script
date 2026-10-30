@@ -17,7 +17,7 @@ from android.toolbox.services import Execution, Preferences, Task, Tools
 @unittest.skipUnless(os.environ.get("TOOLBOX_INTEGRATION") == "1", "Set TOOLBOX_INTEGRATION=1 for real Java/Android tools")
 class BuildIntegrationTests(unittest.TestCase):
     def test_analyze_build_sign_and_preserve_dex(self):
-        with tempfile.TemporaryDirectory(prefix="toolbox integration ") as folder:
+        with tempfile.TemporaryDirectory(prefix="toolbox 中文 integration ") as folder:
             root = Path(folder)
             preferences = Preferences(root / "settings")
             tools = Tools(preferences).snapshot()
@@ -27,7 +27,8 @@ class BuildIntegrationTests(unittest.TestCase):
             task = Task("integration", "gpcheck", None)
             context = Execution(task, queue.Queue(), preferences.logs / "integration.log")
             apk = root / "base.apk"
-            context.run([tools["java"], "-jar", tools["apktool"], "b", source, "-o", apk])
+            context.run([tools["java"], "-jar", tools["apktool"], "b", ".", "-o", "../base.apk",
+                         "-p", "../fixture-framework"], cwd=source)
             package = root / "fixture.xapk"
             metadata = {"package_name": "com.example.toolboxfixture", "name": "Toolbox Fixture",
                         "version_name": "1.0", "version_code": "1", "split_apks": [{"id": "base", "file": "base.apk"}]}

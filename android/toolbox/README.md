@@ -14,8 +14,91 @@ python -m android.toolbox
 Alternatively, run `android/start_toolbox.bat` or `python android/android_toolbox.py`.
 
 The source version uses installed Android/Java tools. Settings displays the resolved dependencies
-and accepts explicit overrides. Building an executable and bundling those dependencies are a later
-delivery step; the source tree does not contain the runtime binaries.
+and accepts explicit overrides. The packaged `AndroidToolbox.exe` includes its own offline runtime;
+the source tree does not contain the runtime binaries.
+
+## Windows EXE
+
+Copy `android/dist/AndroidToolbox.exe` to a Windows 10 (1809 or later) / Windows 11 x64 computer and
+double-click it. Python, Qt, Java, Android SDK, ADB and scrcpy do not need to be installed. No runtime
+dependencies are downloaded on the target computer. The single EXE extracts its resources on startup,
+so the first launch takes longer and requires writable temporary and local application-data directories.
+Physical devices still need USB debugging, device-side authorization and, where required, a USB driver.
+An emulator must already exist on the computer to use emulator management.
+
+Settings, screenshots, signing keys and history stay in `%LOCALAPPDATA%/AndroidToolbox` (or their
+configured output locations). Replacing the EXE preserves this data. Bundled ADB is copied into a
+verified, versioned cache under the user data directory so its server can outlive the EXE's temporary
+extraction directory. Launches reuse the same cache; exiting does not kill a shared ADB server.
+Settings > **第三方许可** displays the included component versions, sources and license notices.
+
+As agreed for this packaging release, the existing independent performance-window issues remain:
+the device window cannot open, and the app window incorrectly uses device metrics. These are separate
+from packaging. Clean offline Windows verification remains pending; local isolated tests are reported
+separately and are not evidence of a clean-machine test.
+
+### Rebuild
+
+Build on Windows x64 with 64-bit Python (the delivered build uses Python 3.14.2):
+
+```powershell
+python -m pip install -r android/toolbox/requirements-build.txt
+python -m android.toolbox.download_runtime
+powershell -NoProfile -ExecutionPolicy Bypass -File android/build_toolbox_exe.ps1
+```
+
+The script uses discovered tools by default and accepts `-Python`, `-PlatformTools`, `-Scrcpy`,
+`-JavaHome`, `-Apktool` and `-BuildTools` paths for other build machines. `-Scrcpy` is the complete
+extracted directory, not just its EXE. It validates pinned versions before creating ignored build
+artifacts; it does not install dependencies or download toolchains automatically.
+
+| Component | Pinned version |
+| --- | --- |
+| PySide6 / Qt | 6.11.2 |
+| PyInstaller | 6.22.2 |
+| Android platform-tools | 35.0.2 |
+| scrcpy | 4.1 |
+| Amazon Corretto JDK | 17.0.13.11.1 |
+| Apktool | 3.0.2 |
+| Android Build Tools | 37.0.0 (zipalign, apksigner and required DLLs) |
+
+The build includes the complete scrcpy/JDK directories and license notices. Dynamic toolbox pages
+are collected automatically; build helpers, tests and unrelated repository modules are excluded.
+Only the synthetic APK fixture is included for offline diagnostics. Deliverables are
+`AndroidToolbox.exe`, its `.sha256` checksum, and `AndroidToolbox.runtime.json` with versions and
+per-file hashes. The target computer only needs the EXE.
+
+### Verify the executable
+
+Run diagnostics inside the executable without installing apps, sending device input or closing emulators:
+
+```powershell
+Start-Process -FilePath .\android\dist\AndroidToolbox.exe -ArgumentList '--self-test --report C:\Temp\toolbox-report.json' -Wait
+```
+
+Use `--device SERIAL` (repeatable) to opt into read-only device information, performance reads,
+screen mirroring with input disabled, and screenshots. This starts the normal temporary scrcpy server
+on the authorized device. It never installs the synthetic APK or changes the foreground app.
+Diagnostics have their own profile under `AndroidToolbox/diagnostics/selftest-data` and do not change
+the regular application's settings. The JSON report contains checks, errors, paths and exit status.
+
+The build-side launcher copies the EXE to a Chinese path with spaces, strips developer environment
+variables, leaves only Windows directories on PATH, blocks normal HTTP proxy access, and launches it
+at 100% and 200% scale. The second run verifies persisted screenshot settings:
+
+```powershell
+python -m android.toolbox.tests.bundle_smoke
+# Optional read-only device checks:
+python -m android.toolbox.tests.bundle_smoke --device YOUR_SERIAL
+```
+
+It also opens two ordinary GUI instances concurrently, verifies that they share one complete ADB
+cache, and closes only those instances. APK builds use relative native-tool arguments to support
+Chinese workspace paths, without changing the computer's locale or creating virtual drives.
+
+Reports and layout images are saved under `android/dist/verification/`. These local tests are not an
+offline-network isolation boundary. Final clean-system acceptance is to copy only the EXE onto a clean
+offline Windows 10/11 x64 computer and repeat the same diagnostics and authorized device checks.
 
 ## Features
 
@@ -107,8 +190,8 @@ The helper downloads the official [scrcpy 4.1 Windows archive](https://github.co
 and verifies SHA-256 `5b12172b3264b2889f4583ee64752ce832e29bc8b1089dca81093459697165db`.
 The complete extracted directory, including DLLs, server and license, is kept in `runtime/scrcpy/`
 (ignored by Git). Alternatively configure an existing `scrcpy.exe` in Settings, keeping its companion
-files beside it. GUI startup does not download dependencies. Packaging must include this entire directory
-and all required third-party license notices; the current helper targets development, not an EXE build.
+files beside it. GUI startup does not download dependencies. The EXE build includes this entire directory
+and all required third-party license notices; this helper prepares the build/development input.
 
 Native HWND lookup is restricted to the owned scrcpy PID. Qt embeds the window only after the first
 texture is ready. Software rendering is used because the tested GPU backends could clip after native
@@ -131,7 +214,7 @@ The test restores the host clipboard and removes its device-side UI hierarchy du
 Repeat with `QT_SCALE_FACTOR=2` for scaled layouts. Native desktop captures and pixel variation checks
 are used because Qt widget-only captures omit the external GPU surface.
 
-## Runtime Layout for Later Packaging
+## Bundled Runtime Layout
 
 Resource lookup priority is explicit setting, bundled runtime, then host discovery. Frozen-resource paths
 use `sys._MEIPASS`; mutable data uses the user data directory, never the extraction directory.
@@ -147,9 +230,9 @@ runtime/
   build-tools/lib/apksigner.jar
 ```
 
-The eventual Windows 10/11 x64 distribution must contain Python, Qt, these dependencies and required
-runtime libraries and notices. Validate on a clean offline machine after packaging. USB drivers and
-device-side USB debugging authorization remain prerequisites for connecting physical phones.
+The Windows EXE contains Python, Qt, these dependencies and required runtime libraries and notices.
+The runtime manifest records component versions and hashes. Validate on a clean offline machine after
+packaging. USB drivers and device-side USB debugging authorization remain prerequisites for phones.
 
 ## Verification
 
