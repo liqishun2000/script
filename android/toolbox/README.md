@@ -91,7 +91,10 @@ PSS 和 Graphics PSS。采样结果只在 Qt 线程更新，设备切换或断�
 The Screen Control page opens one independent window per selected device. Windows remain bound
 to their original serial. Mouse gestures and keyboard/clipboard input use the official scrcpy engine;
 the toolbar provides Back, Home, Recents, Power, volume, screenshots, fullscreen, quality and reconnect.
-PNG screenshots are written under the configured output directory's `screenshots` folder.
+Choose or enter an absolute path for the shared screenshot directory on the Screen Control page and
+click 保存目录. Changes apply to the next capture in every open screen window. 恢复默认 restores the
+`screenshots` folder under the configured output directory. PNG screenshots are saved directly in the
+selected directory, which is created on capture if needed.
 Changing quality reconnects that window. Disconnecting pauses it; reconnecting the same serial resumes.
 
 Windows 10/11 x64 is currently supported. Prepare the pinned runtime once:

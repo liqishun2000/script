@@ -9,7 +9,7 @@ from datetime import datetime
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QPoint, QProcess, QProcessEnvironment, Qt, QTimer, Signal
-from PySide6.QtGui import QAction, QImage, QKeySequence, QWindow
+from PySide6.QtGui import QAction, QImage, QImageWriter, QKeySequence, QWindow
 from PySide6.QtWidgets import (
     QComboBox, QDockWidget, QHBoxLayout, QLabel, QMainWindow, QPlainTextEdit,
     QStyle, QToolBar, QVBoxLayout, QWidget,
@@ -343,22 +343,27 @@ class ScreenWindow(QMainWindow):
             self.run_command(["shell", "input", "keyevent", str(code)])
 
     def screenshot(self):
+        folder = self.context.preferences.screenshot_directory
+
         def save(output):
             image = QImage.fromData(output, "PNG")
             if image.isNull():
                 self.statusBar().showMessage("截图失败：未收到有效图像")
                 return
-            folder = self.context.preferences.output / "screenshots"
+            serial = re.sub(r"[^A-Za-z0-9_.-]", "_", self.serial)
+            path = folder / f"{serial}-{datetime.now():%Y%m%d-%H%M%S-%f}.png"
             try:
                 folder.mkdir(parents=True, exist_ok=True)
-                serial = re.sub(r"[^A-Za-z0-9_.-]", "_", self.serial)
-                path = folder / f"{serial}-{datetime.now():%Y%m%d-%H%M%S-%f}.png"
-                if not image.save(str(path), "PNG"):
-                    raise OSError("无法写入截图")
+                writer = QImageWriter(str(path), b"PNG")
+                if not writer.write(image):
+                    raise OSError(writer.errorString() or "无法写入截图")
                 self.statusBar().showMessage("截图已保存：" + str(path))
                 self.logs.appendPlainText("截图已保存：" + str(path))
-            except OSError as exc:
-                self.statusBar().showMessage(str(exc))
+            except (OSError, ValueError) as exc:
+                message = f"截图保存失败：{path} · {exc}"
+                self.statusBar().showMessage(message)
+                self.logs.appendPlainText(message)
+                self.dock.show()
         self.run_command(["exec-out", "screencap", "-p"], save)
 
     def toggle_fullscreen(self):

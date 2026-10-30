@@ -48,6 +48,8 @@ def parse_devices(output: str) -> list[Device]:
 
 
 class Preferences:
+    SCREENSHOT_DIRECTORY = "screen/screenshot_directory"
+
     def __init__(self, root: Path | None = None):
         self.root = root or Path(os.environ.get("LOCALAPPDATA", str(Path.home()))) / "AndroidToolbox"
         self.root.mkdir(parents=True, exist_ok=True)
@@ -65,6 +67,11 @@ class Preferences:
     @property
     def output(self):
         return Path(self.get("output", str(self.root / "workspace")))
+
+    @property
+    def screenshot_directory(self):
+        directory = str(self.get(self.SCREENSHOT_DIRECTORY)).strip()
+        return Path(directory) if directory else self.output / "screenshots"
 
 
 class Tools(QObject):
