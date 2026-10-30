@@ -1,10 +1,12 @@
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QUrl, Signal
-from PySide6.QtGui import QColor, QDesktopServices
+from PySide6.QtCore import QSignalBlocker, Qt, QUrl, Signal
+from PySide6.QtGui import (
+    QColor, QDesktopServices, QFont, QTextBlockFormat, QTextCharFormat, QTextCursor, QTextOption,
+)
 from PySide6.QtWidgets import (
     QAbstractItemView, QFileDialog, QFormLayout, QHBoxLayout, QHeaderView, QLabel,
-    QLineEdit, QPushButton, QSizePolicy, QStyle, QTableWidget, QTableWidgetItem,
+    QLineEdit, QPushButton, QSizePolicy, QStyle, QTableWidget, QTableWidgetItem, QTextEdit,
     QVBoxLayout, QWidget,
 )
 
@@ -32,6 +34,110 @@ def icon_button(tooltip, callback, icon):
     widget.setProperty("iconButton", True)
     widget.setFixedSize(34, 34)
     return widget
+
+
+class SelectableInfoView(QTextEdit):
+    copyingChanged = Signal(bool)
+
+    def __init__(self):
+        super().__init__()
+        self._rows = None
+        self._mouse_selecting = False
+        self._context_menu_open = False
+        self._copying = False
+        self.setObjectName("infoView")
+        self.setAccessibleName("概览信息")
+        self.setReadOnly(True)
+        self.setUndoRedoEnabled(False)
+        self.setAcceptRichText(False)
+        self.setTextInteractionFlags(
+            Qt.TextInteractionFlag.TextSelectableByMouse | Qt.TextInteractionFlag.TextSelectableByKeyboard)
+        self.setTabChangesFocus(True)
+        self.setLineWrapMode(QTextEdit.LineWrapMode.WidgetWidth)
+        self.setWordWrapMode(QTextOption.WrapMode.WrapAtWordBoundaryOrAnywhere)
+        self.setPlaceholderText("暂无信息，选择设备后刷新")
+        self.document().setDocumentMargin(12)
+        self.selectionChanged.connect(self._update_copying)
+
+    @property
+    def is_copying(self):
+        return self._mouse_selecting or self._context_menu_open or self.textCursor().hasSelection()
+
+    def _update_copying(self):
+        active = self.is_copying
+        if active != self._copying:
+            self._copying = active
+            self.copyingChanged.emit(active)
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._mouse_selecting = True
+            self._update_copying()
+        super().mousePressEvent(event)
+
+    def mouseDoubleClickEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._mouse_selecting = True
+            self._update_copying()
+        super().mouseDoubleClickEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        super().mouseReleaseEvent(event)
+        if event.button() == Qt.MouseButton.LeftButton:
+            self._mouse_selecting = False
+            self._update_copying()
+
+    def focusOutEvent(self, event):
+        super().focusOutEvent(event)
+        self._mouse_selecting = False
+        self._update_copying()
+
+    def contextMenuEvent(self, event):
+        self._context_menu_open = True
+        self._update_copying()
+        menu = self.createStandardContextMenu()
+        try:
+            menu.exec(event.globalPos())
+        finally:
+            menu.deleteLater()
+            self._context_menu_open = False
+            self._update_copying()
+
+    def clear(self):
+        self._rows = None
+        self._mouse_selecting = False
+        self._context_menu_open = False
+        super().clear()
+        self._update_copying()
+
+    def set_rows(self, rows):
+        rows = tuple((str(key), str(value)) for key, value in rows)
+        if rows == self._rows:
+            return
+        position = self.textCursor().position()
+        scroll = self.verticalScrollBar().value()
+        label_format = QTextCharFormat()
+        label_format.setFontWeight(QFont.Weight.DemiBold)
+        label_format.setForeground(QColor("#606975"))
+        value_format = QTextCharFormat()
+        value_format.setForeground(QColor("#292d33"))
+        block_format = QTextBlockFormat()
+        block_format.setBottomMargin(8)
+        block_format.setLineHeight(145, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
+        with QSignalBlocker(self):
+            super().clear()
+            cursor = QTextCursor(self.document())
+            for index, (key, value) in enumerate(rows):
+                if index:
+                    cursor.insertBlock(block_format, value_format)
+                else:
+                    cursor.setBlockFormat(block_format)
+                cursor.insertText(f"{key}: ", label_format)
+                cursor.insertText(value, value_format)
+            cursor.setPosition(min(position, self.document().characterCount() - 1))
+            self.setTextCursor(cursor)
+            self.verticalScrollBar().setValue(scroll)
+        self._rows = rows
 
 
 class ResultTable(QTableWidget):

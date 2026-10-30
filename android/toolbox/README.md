@@ -115,6 +115,12 @@ range, then click **安装选中项（N）**. **安装全部（N）** submits ev
 The file count shows the total and selected counts. **重试失败项** retries all failed files in the list,
 regardless of the current selection. Installation actions stay disabled while the submitted job is pending.
 
+In **设备详情** and **当前界面**, the **概览** tab supports dragging to select text, double-clicking a
+word, Ctrl+A, Ctrl+C and the standard right-click copy menu. **复制全部** copies all currently displayed
+overview fields. While text is selected or a selection/copy-menu gesture is in progress, overview display
+updates pause so copying is not interrupted. Sampling continues; clearing the selection displays the latest
+result. Switching devices or disconnecting clears the overview and any pending result.
+
 Task cancellation stops subsequent steps. The current command finishes or times out (10 minutes by
 default; device queries and emulator shutdown use shorter limits). Completed changes are not rolled back.
 Interrupted jobs are recorded after restart but never automatically replayed. A failed or cancelled GPCheck

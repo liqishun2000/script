@@ -44,6 +44,8 @@ QTableWidget { background: white; alternate-background-color: #f9fafc; border: 1
                selection-background-color: #e2eef9; selection-color: #202c38; border-radius: 4px; }
 QHeaderView::section { background: #eef1f5; color: #606975; border: none; border-bottom: 1px solid #e0e4e9; padding: 9px; }
 QPlainTextEdit { background: white; border: 1px solid #e0e4e9; border-radius: 4px; padding: 6px; }
+QTextEdit#infoView { background: white; border: 1px solid #e0e4e9; border-radius: 4px;
+                     selection-background-color: #d8eafa; selection-color: #202c38; }
 QPlainTextEdit#log { background: #23272c; color: #e1e5e9; font-family: Consolas, 'Microsoft YaHei UI'; font-size: 12px; }
 QScrollArea { border: none; background: transparent; }
 QScrollArea > QWidget > QWidget { background: #f5f6f8; }

@@ -1,12 +1,13 @@
 from collections import deque
 from datetime import datetime
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QHBoxLayout, QHeaderView, QLabel, QPlainTextEdit, QStyle, QTabWidget,
+    QApplication, QCheckBox, QHBoxLayout, QLabel, QPlainTextEdit, QStyle, QTabWidget,
+    QVBoxLayout, QWidget,
 )
 
-from .widgets import Page, icon_button, set_rows, table
+from .widgets import Page, SelectableInfoView, button, icon_button, set_rows, table
 
 
 class ObserverPage(Page):
@@ -16,6 +17,10 @@ class ObserverPage(Page):
         super().__init__(context)
         self.serial = ""
         self.snapshot = None
+        self.displayed_snapshot = None
+        self.overview_timer = QTimer(self)
+        self.overview_timer.setSingleShot(True)
+        self.overview_timer.timeout.connect(self.update_overview)
         self.history = deque(maxlen=100)
         self.last_identity = None
         bar = QHBoxLayout()
@@ -28,16 +33,19 @@ class ObserverPage(Page):
         self.auto.toggled.connect(self.subscribe)
         bar.addWidget(self.auto)
         bar.addWidget(icon_button("立即刷新", self.refresh, QStyle.StandardPixmap.SP_BrowserReload))
-        self.copy = icon_button("复制当前信息", self.copy_snapshot, QStyle.StandardPixmap.SP_FileDialogContentsView)
+        self.copy = button("复制全部", self.copy_snapshot, QStyle.StandardPixmap.SP_FileDialogContentsView)
+        self.copy.setToolTip("复制概览中显示的全部信息")
         self.copy.setEnabled(False)
         bar.addWidget(self.copy)
         self.layout.addLayout(bar)
         self.tabs = QTabWidget()
-        self.values = table(["项目", "值"])
-        self.values.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
-        self.values.setColumnWidth(0, 140)
-        self.values.setWordWrap(True)
-        self.tabs.addTab(self.values, "概览")
+        overview = QWidget()
+        overview_layout = QVBoxLayout(overview)
+        overview_layout.setContentsMargins(0, 0, 0, 0)
+        self.values = SelectableInfoView()
+        self.values.copyingChanged.connect(self.copying_changed)
+        overview_layout.addWidget(self.values, 1)
+        self.tabs.addTab(overview, "概览")
         self.raw = QPlainTextEdit()
         self.raw.setReadOnly(True)
         self.raw.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
@@ -71,10 +79,23 @@ class ObserverPage(Page):
 
     def clear(self):
         self.snapshot = None
+        self.displayed_snapshot = None
+        self.overview_timer.stop()
         self.copy.setEnabled(False)
         self.raw.clear()
-        set_rows(self.values, [])
+        self.values.clear()
         self.state.setText("等待刷新" if self.serial else "未选择设备")
+
+    def copying_changed(self, active):
+        if not active and self.snapshot:
+            # Wait until Qt has finished processing the selection gesture.
+            self.overview_timer.start(0)
+
+    def update_overview(self):
+        if self.snapshot and not self.values.is_copying:
+            self.values.set_rows([("设备序列号", self.serial), *self.snapshot.rows])
+            self.displayed_snapshot = self.snapshot
+            self.copy.setEnabled(True)
 
     def subscribe(self):
         self.context.sessions.unsubscribe(self)
@@ -103,11 +124,9 @@ class ObserverPage(Page):
         if snapshot.serial != self.serial or snapshot.kind != self.kind or not self.isVisible():
             return
         self.snapshot = snapshot
-        self.copy.setEnabled(True)
         stamp = datetime.fromtimestamp(snapshot.timestamp).strftime("%H:%M:%S")
         self.state.setText(f"{self.serial} · 更新于 {stamp}")
-        set_rows(self.values, [("设备序列号", self.serial), *snapshot.rows])
-        self.values.resizeRowsToContents()
+        self.update_overview()
         self.raw.setPlainText(snapshot.raw)
         if self.kind == "foreground":
             values = dict(snapshot.rows)
@@ -119,14 +138,11 @@ class ObserverPage(Page):
         if not self.auto.isChecked():
             self.context.sessions.unsubscribe(self)
 
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        self.values.resizeRowsToContents()
-
     def copy_snapshot(self):
-        if self.snapshot:
-            QApplication.clipboard().setText("设备序列号: " + self.serial + "\n" + "\n".join(
-                f"{key}: {value}" for key, value in self.snapshot.rows))
+        if self.displayed_snapshot:
+            QApplication.clipboard().setText("\n".join(
+                f"{key}: {value}" for key, value in
+                [("设备序列号", self.displayed_snapshot.serial), *self.displayed_snapshot.rows]))
 
 
 class DeviceInfoPage(ObserverPage):
