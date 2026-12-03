@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="hope-token" content="{{ api_token }}">
+  <title>Hope · 数据分析</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231b6755'/%3E%3Cpath d='M9 23V9m14 14V9M9 16h14' stroke='white' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='overview.css') }}">
+  <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <a class="brand" href="/" aria-label="Hope 首页"><span class="brand-mark">h<span>↗</span></span><span>hope<span class="brand-caption">DATA WORKSPACE</span></span></a>
+    <div class="workspace-label">我的工作空间 <span class="local-badge">LOCAL</span></div>
+    <label class="product-label" for="product-search">当前产品</label>
+    <div class="product-picker">
+      <input id="product-search" type="search" placeholder="搜索产品名称或 ID" autocomplete="off" disabled>
+      <select id="product" aria-label="选择产品" disabled><option value="">连接后选择产品</option></select>
+    </div>
+    <div class="navigation-label">数据报表</div>
+    <nav id="navigation" aria-label="报表导航">
+      <button class="nav-item active" data-report="overview"><span class="nav-icon">◫</span>经营总览<span class="nav-arrow">↗</span></button>
+      <button class="nav-item original-nav" data-report="overview_original"><span class="nav-icon">▤</span><span>Local Overview<br><small>原始概览 · Main</small></span></button>
+      <button class="nav-item" data-report="ad"><span class="nav-icon">▥</span>广告报表<span class="nav-arrow">↗</span></button>
+      <button class="nav-item" data-report="events"><span class="nav-icon">⌁</span>事件汇总<span class="nav-arrow">↗</span></button>
+      <button class="nav-item" data-report="logs"><span class="nav-icon">≡</span>用户日志<span class="nav-arrow">↗</span></button>
+    </nav>
+    <div class="sidebar-bottom">
+      <div class="privacy-icon">◎</div>
+      <strong>数据留在本机</strong>
+      <p>实时查询，按需导出。<br>运行结束后清空数据与会话。</p>
+      <div class="sidebar-foot">HOPE ANALYTICS <span>v1.0</span></div>
+    </div>
+  </aside>
+
+  <div class="workspace">
+    <header class="topbar">
+      <div class="breadcrumb">工作空间 <span>/</span> <span id="breadcrumb-name">经营总览</span></div>
+      <div class="topbar-actions"><span id="timezone" class="timezone">平台时区 · 连接后读取</span><span id="connection" class="connection"><i></i><span>未连接</span></span><button id="connect" class="button button-small button-quiet">连接平台 <span>↗</span></button></div>
+    </header>
+
+    <main>
+      <section class="page-heading">
+        <div><div id="eyebrow" class="eyebrow">BUSINESS OVERVIEW</div><h1 id="page-title">经营总览<span class="title-dot"></span></h1><p id="page-subtitle">收入、成本与用户价值，放在一起看。</p></div>
+        <div class="heading-right"><span class="live-dot"></span> 实时平台数据</div>
+      </section>
+
+      <div id="error" class="notice notice-error" role="alert" hidden></div>
+      <div id="progress" class="progress" role="status" hidden><span class="spinner"></span><span id="progress-text">正在连接平台…</span><span class="progress-caption">请稍候</span></div>
+
+      <section class="filter-panel" aria-label="查询条件">
+        <form id="query-form">
+          <div class="filter-topline"><span class="section-label"><span class="filter-symbol">⌘</span> 查询条件</span><button id="reset" type="button" class="text-button">重置筛选</button></div>
+          <div class="filter-main">
+            <div class="date-filter"><label id="date-filter-label">平台日期</label><div class="date-inputs"><input id="start-date" type="date" required aria-label="开始日期" disabled><span>—</span><input id="end-date" type="date" required aria-label="结束日期" disabled></div><div class="date-shortcuts"><button type="button" data-days="1">昨天</button><button type="button" data-days="7" class="selected">近 7 天</button><button type="button" data-days="30">近 30 天</button><button type="button" data-days="0">今天</button></div></div>
+            <div id="common-filters" class="fields-grid"></div>
+          </div>
+          <div id="logs-controls" class="logs-controls" hidden><label>查询模式<select id="log-mode"><option value="LATEST">最新记录</option><option value="EARLIEST">最早记录</option></select></label><label>最多条数<input id="log-limit" type="number" min="1" max="10000" value="1000"></label><p>最多 10,000 条。此页面用于查阅日志，不做全天全量采集。</p></div>
+          <details id="advanced" class="advanced"><summary>高级选项<span>更多筛选与分组</span><span class="expand-indicator">＋</span></summary><div id="advanced-filters" class="fields-grid advanced-fields"></div><div id="group-section" class="group-section"><label>分组维度</label><div id="groups" class="group-options"></div></div></details>
+          <div id="original-actions" class="original-actions" hidden><button id="show-event" type="button" class="button button-small" aria-pressed="false">Show Event</button><button id="show-all" type="button" class="button button-small" aria-pressed="false">Show All</button><span id="row-view-caption">当前：上线包 · 勾选项控制分组，所选值始终用于筛选。</span></div>
+          <div class="filter-bottom"><span id="scope-caption">选择产品和日期，开始查看数据。</span><button id="query-button" class="button button-primary" type="submit" disabled><span class="search-symbol">⌕</span> 查询数据 <span class="button-arrow">→</span></button></div>
+        </form>
+      </section>
+
+      <div id="warnings" class="warnings" hidden></div>
+      <section id="cards" class="metric-grid" aria-label="核心指标"></section>
+
+      <section id="chart-panel" class="chart-panel" hidden>
+        <div class="panel-header"><div><span class="small-eyebrow">PERFORMANCE</span><h2>日期趋势</h2></div><div class="chart-controls"><select id="chart-metric" aria-label="趋势指标"></select><span class="chart-legend"><i></i><span id="chart-legend">收入</span></span></div></div>
+        <div id="chart" class="chart" aria-label="日期趋势图"></div>
+        <div class="chart-foot"><span>按独立日期汇总绘制</span><span id="chart-range"></span></div>
+      </section>
+
+      <section class="results-panel">
+        <div class="panel-header results-header"><div><span class="small-eyebrow">DETAILS</span><h2 id="results-title">数据明细 <span id="row-count" class="count-badge">0</span></h2></div><div class="table-actions"><div class="table-search"><span>⌕</span><input id="table-search" type="search" placeholder="搜索当前结果" aria-label="搜索当前结果" disabled></div><details id="column-picker" class="column-picker"><summary>列设置 <span>☷</span></summary><div id="column-list" class="column-list"></div></details><button class="button button-small button-outline export" data-format="csv" disabled>↓ CSV</button><button class="button button-small button-outline export" data-format="json" disabled>↓ JSON</button></div></div>
+        <div id="empty-state" class="empty-state"><div class="empty-visual"><span></span><span></span><span></span><span></span></div><h3>从一次查询开始</h3><p>连接平台，选择产品与日期。<br>数据会显示在这里。</p><span class="empty-caption">YOUR DATA, A CLEARER VIEW.</span></div>
+        <div id="table-wrap" class="table-wrap" hidden><table id="data-table"><thead></thead><tbody></tbody></table></div>
+        <div id="pagination" class="pagination" hidden><span id="page-info"></span><div><label>每页 <select id="page-size"><option>25</option><option selected>50</option><option>100</option><option>200</option></select> 条</label><button id="previous" class="page-button" aria-label="上一页">←</button><span id="page-number">1 / 1</span><button id="next" class="page-button" aria-label="下一页">→</button></div></div>
+      </section>
+
+      <div class="data-note"><span>ⓘ</span><p id="metric-note">ROI D0 = 新用户当日收入 ÷ 总成本；DAU 合计采用平台口径，不代表区间去重人数。</p></div>
+      <footer><span>Hope Analytics <span class="footer-separator">/</span> 把数据看清楚。</span><span id="updated-at">尚未查询 · 本地工作空间</span></footer>
+    </main>
+  </div>
+
+  <dialog id="row-dialog"><div class="dialog-header"><div><span class="small-eyebrow">RECORD DETAIL</span><h2>原始记录与参数</h2></div><button id="close-dialog" class="page-button" aria-label="关闭详情">×</button></div><p>保留平台原始字段；calc_ 开头为界面派生字段。</p><pre id="row-detail"></pre></dialog>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>
