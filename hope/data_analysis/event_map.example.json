@@ -1,0 +1,9 @@
+{
+  "event_names": {},
+  "ad_trigger_event": null,
+  "ad_show_event": null,
+  "ad_scene_key": "scene",
+  "error_code_fields": ["error_code", "errorCode"],
+  "error_message_fields": ["error_msg", "errorMsg", "error_message"],
+  "funnels": {}
+}
